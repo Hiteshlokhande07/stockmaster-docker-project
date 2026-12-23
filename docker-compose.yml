@@ -1,0 +1,54 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: stockmaster-db
+    environment:
+      MYSQL_ROOT_PASSWORD: change_root_password
+      MYSQL_DATABASE: stockmaster
+      MYSQL_USER: stockuser
+      MYSQL_PASSWORD: change_stock_password
+    volumes:
+      - stockmaster-mysql-data:/var/lib/mysql
+    networks: [stockmaster-net]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pchange_root_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  cache:
+    image: redis:7-alpine
+    container_name: stockmaster-cache
+    networks: [stockmaster-net]
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    image: stockmaster-api:v1
+    container_name: stockmaster-api
+    environment:
+      DB_HOST: db
+      DB_NAME: stockmaster
+      DB_USER: stockuser
+      DB_PASSWORD: change_stock_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [stockmaster-net]
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: stockmaster-web:v1
+    container_name: stockmaster-web
+    ports: ["8081:80"]
+    depends_on: [api]
+    networks: [stockmaster-net]
+    restart: unless-stopped
+
+networks:
+  stockmaster-net:
+    driver: bridge
+volumes:
+  stockmaster-mysql-data:
